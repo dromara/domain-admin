@@ -21,7 +21,7 @@ $ gunicorn 'domain_admin.main:app'
 $ gunicorn --bind '0.0.0.0:8000' domain_admin.main:app'
 ```
 
-更多设置，可参考[gunicorn](https://docs.gunicorn.org/en/stable/index.html)
+更多设置，可参考[gunicorn](https://gunicorn.org/)
 
 ## 3、Windows平台启动报错,找不到模块 `fcntl`
 
