@@ -26,6 +26,7 @@ from domain_admin.utils.whois_util.config import (
     ROOT_SERVER,
     REGISTRAR_CONFIG_MAP,
     TEMP_WHOIS_SERVERS_PATH)
+from domain_admin.utils.whois_util import rdap_util
 from domain_admin.utils.whois_util.util import parse_whois_raw, get_whois_raw, load_whois_servers
 
 WHOIS_CONFIGS = None
@@ -218,6 +219,28 @@ def get_domain_whois(domain):
         return None
 
 
+def get_domain_rdap(domain):
+    """
+    通过 RDAP 查询域名信息，返回值和 get_domain_whois 一致
+    :param domain: str
+    :return: [dict, None]
+    """
+    data = rdap_util.get_domain_rdap(domain)
+
+    if not data or not data['expire_time']:
+        return None
+
+    start_time = data['start_time']
+    registrar_url = data['registrar_url']
+
+    return {
+        'start_time': parse_time(start_time).replace(microsecond=0) if start_time else None,
+        'registrar': data['registrar'],
+        'registrar_url': handle_url(registrar_url) if registrar_url else '',
+        'expire_time': parse_time(data['expire_time']).replace(microsecond=0),
+    }
+
+
 def get_domain_info(domain):
     """
     获取域名信息
@@ -228,7 +251,23 @@ def get_domain_info(domain):
     domain = resolve_domain(domain)
     logger.debug("resolve_domain: %s", domain)
 
-    res = get_domain_whois(domain)
+    res = None
+    whois_error = None
+
+    try:
+        res = get_domain_whois(domain)
+    except Exception as e:
+        whois_error = e
+
+    # whois 查询失败或者没有过期时间，改用 RDAP 查询
+    if not res or not res['expire_time']:
+        try:
+            res = get_domain_rdap(domain) or res
+        except Exception as e:
+            logger.error('rdap 查询失败：%s %s', domain, e)
+
+    if not res and whois_error:
+        raise whois_error
 
     logger.debug(json_util.json_encode(res, indent=2, ensure_ascii=False))
 
